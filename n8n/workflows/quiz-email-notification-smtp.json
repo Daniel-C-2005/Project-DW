@@ -1,0 +1,105 @@
+{
+  "name": "Quiz Completado - Email Notificación (SMTP)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "quiz-completed",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "webhook-node",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [250, 300],
+      "webhookId": "quiz-completed"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Formatear el mensaje del email\nconst data = $input.item.json;\n\nconst emoji = data.results.passed ? '🎉' : '💪';\nconst status = data.results.passed ? 'APROBADO' : 'SIGUE PRACTICANDO';\nconst color = data.results.passed ? '#22c55e' : '#ef4444';\n\nconst subject = `${emoji} Quiz ${status} - ${data.results.score}%`;\n\nconst htmlBody = `\n<!DOCTYPE html>\n<html>\n<head>\n  <style>\n    body { font-family: 'Arial', sans-serif; background-color: #f3f4f6; margin: 0; padding: 20px; }\n    .container { max-width: 600px; margin: 0 auto; background: white; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }\n    .header { background: ${color}; color: white; padding: 30px; text-align: center; }\n    .header h1 { margin: 0; font-size: 32px; }\n    .content { padding: 30px; }\n    .stats { background: #f9fafb; border-radius: 8px; padding: 20px; margin: 20px 0; }\n    .stat-row { display: flex; justify-content: space-between; margin: 10px 0; padding: 10px 0; border-bottom: 1px solid #e5e7eb; }\n    .stat-label { color: #6b7280; font-weight: 500; }\n    .stat-value { color: #111827; font-weight: bold; font-size: 18px; }\n    .score { text-align: center; font-size: 48px; font-weight: bold; color: ${color}; margin: 20px 0; }\n    .button { display: inline-block; background: #6366f1; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; margin-top: 20px; }\n    .footer { text-align: center; padding: 20px; color: #6b7280; font-size: 14px; }\n  </style>\n</head>\n<body>\n  <div class=\"container\">\n    <div class=\"header\">\n      <h1>${emoji} ${status}</h1>\n    </div>\n    <div class=\"content\">\n      <h2>Resultados del Quiz</h2>\n      <p><strong>Notebook:</strong> ${data.notebook.title}</p>\n      <p><strong>Quiz:</strong> ${data.quiz.title}</p>\n      \n      <div class=\"score\">${data.results.score}%</div>\n      \n      <div class=\"stats\">\n        <div class=\"stat-row\">\n          <span class=\"stat-label\">✅ Correctas</span>\n          <span class=\"stat-value\">${data.results.correctAnswers}</span>\n        </div>\n        <div class=\"stat-row\">\n          <span class=\"stat-label\">❌ Incorrectas</span>\n          <span class=\"stat-value\">${data.results.incorrectAnswers}</span>\n        </div>\n        <div class=\"stat-row\">\n          <span class=\"stat-label\">📊 Total</span>\n          <span class=\"stat-value\">${data.results.totalQuestions}</span>\n        </div>\n      </div>\n      \n      <p style=\"text-align: center;\">\n        <a href=\"${data.appUrl}/dashboard/notebooks/${data.notebook.id}\" class=\"button\">\n          Ver Notebook\n        </a>\n      </p>\n      \n      <p style=\"color: #6b7280; font-size: 14px; margin-top: 30px;\">\n        Completado el ${new Date(data.completedAt).toLocaleString('es-ES', { \n          weekday: 'long', \n          year: 'numeric', \n          month: 'long', \n          day: 'numeric',\n          hour: '2-digit',\n          minute: '2-digit'\n        })}\n      </p>\n    </div>\n    <div class=\"footer\">\n      NotebookLM Clone - Tu asistente de estudio con IA\n    </div>\n  </div>\n</body>\n</html>\n`;\n\nreturn {\n  subject,\n  htmlBody,\n  textBody: `Quiz ${status}\\n\\nPuntuación: ${data.results.score}%\\nCorrectas: ${data.results.correctAnswers}/${data.results.totalQuestions}\\nIncorrectas: ${data.results.incorrectAnswers}\\n\\nNotebook: ${data.notebook.title}\\nQuiz: ${data.quiz.title}`,\n  toEmail: data.userEmail,\n  fromEmail: data.userEmail\n};\n"
+      },
+      "id": "format-email",
+      "name": "Formatear Email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [450, 300]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $json.fromEmail || 'no-reply@notebooklm.local' }}",
+        "toEmail": "={{ $json.toEmail }}",
+        "subject": "={{ $json.subject }}",
+        "text": "={{ $json.textBody }}",
+        "html": "={{ $json.htmlBody }}",
+        "options": {}
+      },
+      "id": "smtp-node",
+      "name": "SMTP",
+      "type": "n8n-nodes-base.smtp",
+      "typeVersion": 1,
+      "position": [650, 300],
+      "credentials": {
+        "smtp": {
+          "id": "1",
+          "name": "SMTP Credentials"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"success\": true, \"message\": \"Email enviado via SMTP\" } }}"
+      },
+      "id": "response-node",
+      "name": "Responder",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [850, 300]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Formatear Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Formatear Email": {
+      "main": [
+        [
+          {
+            "node": "SMTP",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SMTP": {
+      "main": [
+        [
+          {
+            "node": "Responder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [],
+  "triggerCount": 0,
+  "updatedAt": "2025-11-03T00:00:00.000Z",
+  "versionId": "1"
+}
