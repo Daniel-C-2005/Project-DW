@@ -1,4 +1,4 @@
-﻿import { generateChatResponse } from '@/lib/openai';
+﻿import { generateChatWithGemini } from '@/lib/gemini';
 import { supabaseAdmin } from '@/lib/supabase/server';
 import { embedText } from '@/lib/gemini';
 
@@ -22,8 +22,8 @@ export async function POST(req: Request) {
     const { question, notebookId } = await req.json();
     if (!question?.trim()) return new Response('Falta "question"', { status: 400 });
 
-    if (!process.env.OPENAI_API_KEY) {
-      return new Response(JSON.stringify({ error: 'Falta OPENAI_API_KEY en .env.local' }), {
+    if (!process.env.GOOGLE_AI_API_KEY) {
+      return new Response(JSON.stringify({ error: 'Falta GOOGLE_AI_API_KEY en variables de entorno' }), {
         status: 500, headers: { 'content-type': 'application/json' }
       });
     }
@@ -95,7 +95,7 @@ ${context}
 
 Responde la pregunta del usuario usando esta informacion.`;
 
-      const answer = await generateChatResponse(question.trim(), systemPrompt);
+      const answer = await generateChatWithGemini(question.trim(), systemPrompt);
       const response = answer + `\n\n *Basado en ${hits.length} fragmento(s) de tus documentos*`;
       
       console.log('Respuesta RAG generada');
@@ -109,7 +109,7 @@ INSTRUCCIONES:
 - Si te preguntan por documentos especificos, sugiere que suban archivos.
 - Puedes responder preguntas generales con cortesia.`;
 
-      const answer = await generateChatResponse(question.trim(), systemPrompt);
+      const answer = await generateChatWithGemini(question.trim(), systemPrompt);
       console.log('Respuesta general generada');
       return new Response(answer, { status: 200, headers: { 'content-type': 'text/plain; charset=utf-8' } });
     }

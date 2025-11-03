@@ -1,10 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
-import OpenAI from 'openai'
-
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY!,
-})
+import { generateChatWithGemini } from '@/lib/gemini'
 
 export async function POST(req: NextRequest) {
   try {
@@ -80,23 +76,12 @@ Responde SOLO con el JSON válido.`
 
     console.log('🧠 Generando flashcards con IA...')
 
-    const completion = await openai.chat.completions.create({
-      model: 'gpt-4o-mini',
-      messages: [
-        {
-          role: 'system',
-          content: 'Eres un experto en crear material educativo. Generas flashcards efectivas para el estudio. Respondes siempre en JSON válido.'
-        },
-        {
-          role: 'user',
-          content: prompt
-        }
-      ],
-      temperature: 0.7,
-      max_tokens: 2000,
-    })
+    // Generar con Gemini en vez de OpenAI
+    const responseText = await generateChatWithGemini(
+      prompt,
+      'Eres un experto en crear material educativo. Generas flashcards efectivas para el estudio. Respondes siempre en JSON válido sin texto adicional.'
+    )
 
-    const responseText = completion.choices[0].message.content || '{}'
     console.log('📊 Respuesta de IA:', responseText.substring(0, 150))
 
     // Parsear JSON
